@@ -1,0 +1,27 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: argo-demo-bluegreen
+spec:
+  replicas: 3
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: argo-demo-bluegreen
+  template:
+    metadata:
+      labels:
+        app: argo-demo-bluegreen
+    spec:
+      containers:
+        - name: nginx
+          image: argo-demo:v1
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 80
+  strategy:
+    blueGreen:
+      activeService: argo-demo-active
+      previewService: argo-demo-preview
+      autoPromotionEnabled: false
+      scaleDownDelaySeconds: 30

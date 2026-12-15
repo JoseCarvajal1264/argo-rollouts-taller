@@ -1,0 +1,44 @@
+﻿apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: argo-demo-canary
+spec:
+  replicas: 5
+
+  revisionHistoryLimit: 3
+
+  selector:
+    matchLabels:
+      app: argo-demo
+
+  template:
+    metadata:
+      labels:
+        app: argo-demo
+    spec:
+      containers:
+        - name: nginx
+          image: argo-demo:v1
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 80
+
+  strategy:
+    canary:
+      maxSurge: 1
+      maxUnavailable: 0
+
+      steps:
+        - setWeight: 20
+        - pause: {}
+
+        - setWeight: 40
+        - pause: {}
+
+        - setWeight: 60
+        - pause: {}
+
+        - setWeight: 80
+        - pause: {}
+
+        - setWeight: 100
