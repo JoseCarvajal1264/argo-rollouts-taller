@@ -15,10 +15,12 @@ spec:
     metadata:
       labels:
         app: argo-demo
+      annotations:
+        demo-version: v2
     spec:
       containers:
         - name: nginx
-          image: argo-demo:v1
+          image: argo-demo:v2
           imagePullPolicy: Never
           ports:
             - containerPort: 80
