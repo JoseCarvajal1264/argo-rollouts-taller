@@ -15,12 +15,10 @@ spec:
     metadata:
       labels:
         app: argo-demo
-      annotations:
-        demo-version: v2
     spec:
       containers:
         - name: nginx
-          image: argo-demo:v2
+          image: argo-demo:v1
           imagePullPolicy: Never
           ports:
             - containerPort: 80
@@ -32,15 +30,23 @@ spec:
 
       steps:
         - setWeight: 20
+        - pause:
+            duration: 5m
         - pause: {}
 
         - setWeight: 40
+        - pause:
+            duration: 5m
         - pause: {}
 
         - setWeight: 60
+        - pause:
+            duration: 5m
         - pause: {}
 
         - setWeight: 80
+        - pause:
+            duration: 5m
         - pause: {}
 
         - setWeight: 100

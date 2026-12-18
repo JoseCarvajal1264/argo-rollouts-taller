@@ -1,118 +1,65 @@
-# Informe de evidencia
+# Informe de evidencia: Argo Rollouts
 
-## Entorno ejecutado
+## Entorno
 
-- Contexto Kubernetes: `docker-desktop`
-- Kubernetes: API activa en `https://kubernetes.docker.internal:6443`
-- Argo Rollouts: controlador activo en `argo-rollouts`
-- Plugin: `kubectl-argo-rollouts` v1.11.0
+- Kubernetes local: Docker Desktop, contexto `docker-desktop`, Kubernetes v1.32.2.
+- Controlador y plugin Argo Rollouts: v1.11.0.
+- Imágenes locales diferenciadas: `argo-demo:v1` y `argo-demo:v2`.
+- Recursos del taller: `argo-demo-canary` y `argo-demo-bluegreen`, ambos de tipo
+  `Rollout`.
 
-## Imágenes construidas
+El dashboard se abre con `kubectl argo rollouts dashboard --port 3100` en
+`http://127.0.0.1:3100/rollouts`. El recurso `rollouts-demo`, si aparece en la
+lista, es un ejemplo independiente que ya estaba en el clúster.
 
-- `argo-demo:v1`: aplicación estable verde.
-- `argo-demo:v2`: aplicación nueva azul.
+## Ejecución y validación
 
-Comprobación:
+### Canary
 
-```text
-REPOSITORY   TAG  IMAGE ID       SIZE
-argo-demo    v2   25af8d6eb9ba   48.2MB
-argo-demo    v1   3c1e282c8c04   48.2MB
-```
+Se estableció v1 como versión inicial y se cambió la imagen a v2. El Rollout se
+detuvo en cada etapa configurada y se comprobó el peso real reportado por Argo:
 
-## Canary ejecutado
+| Etapa | Peso configurado | Peso reportado | Pods v2 listos | Disponibilidad |
+|---|---:|---:|---:|---:|
+| 1 | 20% | 20% | 1 de 5 | 5 de 5 |
+| 2 | 40% | 40% | 2 de 5 | 5 de 5 |
+| 3 | 60% | 60% | 3 de 5 | 5 de 5 |
+| 4 | 80% | 80% | 4 de 5 | 5 de 5 |
+| Final | 100% | 100% | 5 de 5 | 5 de 5 |
 
-Se configuraron estas etapas en `canary/rollout.yaml`:
+Cada etapa intermedia tiene una pausa de cinco minutos seguida de una pausa
+manual indefinida. Se promovieron los pasos manualmente y el Rollout llegó a
+`Healthy`, con v2 estable al 100%.
 
-```text
-20% -> pausa manual
-40% -> pausa manual
-60% -> pausa manual
-80% -> pausa manual
-100%
-```
+Para simular una validación fallida, se rechazó v2 durante la pausa del 20%. Se
+ejecutaron `abort`, `undo` y `promote --full` para terminar el rollback sin
+quedar detenido en las pausas de la estrategia. El estado final observado fue
+`Healthy`, imagen estable `argo-demo:v1`, 5/5 réplicas disponibles.
 
-El recurso fue aplicado y validado con:
+El manifiesto no instala un router de tráfico HTTP. Por eso Argo reporta los
+pesos pedidos y ajusta las réplicas; la proporción de solicitudes es aproximada
+y puede variar por el balanceo de endpoints.
 
-```powershell
-kubectl apply -f canary/rollout.yaml
-kubectl argo rollouts set image argo-demo-canary nginx=argo-demo:v2
-kubectl argo rollouts promote argo-demo-canary
-kubectl argo rollouts abort argo-demo-canary
-kubectl argo rollouts undo argo-demo-canary
-```
+### Blue/Green
 
-Estado observado en la primera pausa manual:
+Se observó v1 en el servicio `active` y v2 en `preview`; ambos conjuntos
+estuvieron listos antes de promover. La promoción manual movió el servicio
+activo a v2 y el Rollout quedó `Healthy`. Después se ejecutó `undo`; el estado
+final observado fue `Healthy`, con `argo-demo:v1` estable y activo.
 
-```text
-Status: Paused
-Message: CanaryPauseStep
-Step: 1/9
-SetWeight: 20
-ActualWeight: 20
-Images: argo-demo:v1 (stable)
-        argo-demo:v2 (canary)
-```
+## Capturas
 
-Estado final después de las promociones manuales:
+Las imágenes de aplicación muestran la salida visual de v1 después del rollback
+y v2 en el servicio preview de Blue/Green.
 
-```text
-Status: Healthy
-Step: 9/9
-SetWeight: 100
-ActualWeight: 100
-Images: argo-demo:v2 (stable)
-```
+![Canary v1 después del rollback](evidence/canary-v1-rollback-runtime.png)
 
-Evidencia visual:
+![Blue/Green v2 en preview](evidence/bluegreen-v2-preview-runtime.png)
 
-![Aplicación Canary v2](evidence/canary-v2.png)
+También se conservan las capturas visuales previas de v2 Canary y del rollback
+Blue/Green: `evidence/canary-v2.png` y `evidence/bluegreen-v1-rollback.png`.
 
-## Blue/Green ejecutado
+## Reproducir
 
-Estado observado antes de promover:
-
-```text
-Strategy: BlueGreen
-Images: argo-demo:v1 (stable, active)
-        argo-demo:v2 (preview)
-Status: Paused
-```
-
-Promoción realizada:
-
-```powershell
-kubectl argo rollouts promote argo-demo-bluegreen
-```
-
-Estado después de la promoción:
-
-```text
-Images: argo-demo:v1
-        argo-demo:v2 (stable, active)
-Status: Healthy
-```
-
-Rollback ejecutado:
-
-```powershell
-kubectl argo rollouts undo argo-demo-bluegreen
-kubectl argo rollouts promote argo-demo-bluegreen
-```
-
-Estado final:
-
-```text
-Images: argo-demo:v1 (stable, active)
-        argo-demo:v2
-Status: Healthy
-```
-
-Evidencia visual:
-
-![Rollback Blue/Green a v1](evidence/bluegreen-v1-rollback.png)
-
-## Capturas disponibles
-
-- `evidence/canary-v2.png`: versión v2 publicada.
-- `evidence/bluegreen-v1-rollback.png`: versión v1 activa después del rollback.
+Los comandos de preparación, promoción manual, prueba de fallo y rollback
+están en [README.md](README.md).
