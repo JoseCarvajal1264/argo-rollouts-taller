@@ -11,6 +11,8 @@ recursos son `Rollout` (no `Deployment`) y parten de la version estable `v1`.
   promocion manual.
 - `evidence/`: capturas visuales de las aplicaciones.
 - `EVIDENCIA.md`: informe, estado de validacion y lista de capturas pendientes.
+- `INFORME-ARGO-ROLLOUTS.md`: informe del laboratorio, resultados observados y
+  comandos para reproducir las estrategias y el demo oficial.
 
 ## Requisitos
 
